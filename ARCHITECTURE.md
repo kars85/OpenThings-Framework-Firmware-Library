@@ -157,7 +157,7 @@ When constructed with a device key, OTF opens a persistent WebSocket to the OTC 
 
 ### 6.1 Compile-time gating — `USE_OTF`
 
-OTF is enabled on **all non-AVR platforms** and excluded on AVR (`OpenSprinkler-Firmware/defines.h:177-178`). The header is pulled in at `OpenSprinkler-Firmware/OpenSprinkler.h:48,66`, and the global handle is declared `extern OTF::OpenThingsFramework *otf;` (`OpenSprinkler.h:122`).
+The firmware enables OTF outside `OS_AVR` and excludes it on AVR (`OpenSprinkler-Firmware/defines.h:190-196`). Its active OTF targets are ESP8266, OSPi/Linux, and native DEMO. Although this library implements an ESP32 backend, OpenSprinkler-Firmware currently has no ESP32 PlatformIO environment or hardware branch, so ESP32 is a library capability rather than a supported firmware target. The header is pulled in at `OpenSprinkler-Firmware/OpenSprinkler.h:48,66`, and the global handle is declared `extern OTF::OpenThingsFramework *otf;` (`OpenSprinkler.h:122`).
 
 ### 6.2 Dependency wiring
 
@@ -165,14 +165,26 @@ OTF is enabled on **all non-AVR platforms** and excluded on AVR (`OpenSprinkler-
 ```
 https://github.com/OpenThingsIO/OpenThings-Framework-Firmware-Library @ ^0.2.0
 ```
-The `^0.2.0` constraint resolves to the current `0.2.1` (`library.json:3`). The `links2004/WebSockets` runtime dep is pulled transitively on Arduino targets.
+That is the ESP8266 dependency path. The constraint accepts this library's current
+`0.2.1` manifest (`library.json:3`), but the Firmware repository does not lock the
+exact resolved Git commit. Native DEMO/Linux uses a separate upstream submodule and
+currently pins gitlink
+`OpenThingsIO/OpenThings-Framework-Firmware-Library@4e93061538da197e1820c7b325a3c996ff7851ea`
+(`OpenSprinkler-Firmware/.gitmodules`, git tree, and `build.sh:48-65`). The
+`links2004/WebSockets` runtime dependency is pulled transitively on Arduino targets.
+
+**Phase 0 revision record (2026-07-16):** the intended fork review candidate is
+`kars85/OpenThings-Framework-Firmware-Library@75fe760187ac932e56876e1954540089686d6082`,
+verified against the fork's `origin/master`. This record does not move either
+dependency. Before the Firmware changes its PlatformIO constraint or native gitlink,
+Phase 4 must build ESP8266 and retained DEMO against that same exact revision.
 
 ### 6.3 Instantiation (local vs cloud)
 
 The firmware picks the constructor based on the **OTC config** (`otc.en` enabled and a token of at least `DEFAULT_OTC_TOKEN_LENGTH`):
 
-- ESP path: `OpenSprinkler-Firmware/OpenSprinkler.cpp:543` (remote) / `:546` (local-only)
-- Linux path: `OpenSprinkler-Firmware/OpenSprinkler.cpp:751` (remote) / `:754` (local-only)
+- ESP8266 path: `OpenSprinkler-Firmware/OpenSprinkler.cpp:543` (remote) / `:546` (local-only)
+- Linux/DEMO path: `OpenSprinkler-Firmware/OpenSprinkler.cpp:751` (remote) / `:754` (local-only)
 
 ```cpp
 // remote (cloud) — OpenSprinkler.cpp:543
@@ -204,11 +216,11 @@ AP (Wi-Fi setup) mode registers a different set and a missing-page handler: `otf
 
 ### 6.6 Loop integration
 
-The firmware drives OTF from its main loop and around blocking sections: `if(otf) otf->loop();` (`OpenSprinkler-Firmware/main.cpp:689,697,711,762`). Each call services the local server and the cloud tunnel.
+The firmware drives OTF from its main loop and around blocking sections: `if(otf) otf->loop();` (`OpenSprinkler-Firmware/main.cpp:709,717,731,782`). Each call services the local server and the cloud tunnel.
 
 ### 6.7 Cloud status surfaced to the UI/app
 
-The controller status JSON `/jc` reports the live tunnel state as `otcs` via `otf->getCloudStatus()` (`OpenSprinkler-Firmware/opensprinkler_server.cpp:1261`), and `main.cpp:311-321` switches on the same enum for on-device display/diagnostics.
+The controller status JSON `/jc` reports the live tunnel state as `otcs` via `otf->getCloudStatus()` (`OpenSprinkler-Firmware/opensprinkler_server.cpp:1269`), and `main.cpp:324-341` switches on the same enum for on-device display/diagnostics.
 
 ### 6.8 Authentication boundary
 
